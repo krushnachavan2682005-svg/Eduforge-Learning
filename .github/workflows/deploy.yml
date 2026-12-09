@@ -1,0 +1,147 @@
+name: EduForge CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  frontend-ci:
+    name: Frontend CI (Angular)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: lms-frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: lms-frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Type-check Angular application
+        run: npx tsc --noEmit -p tsconfig.app.json
+
+      - name: Build Angular production bundle
+        run: npm run build:prod
+
+      - name: Verify Angular production output
+        run: |
+          if [ ! -f "dist/credit_portal/browser/index.html" ]; then
+            echo "Expected Angular production output at lms-frontend/dist/credit_portal/browser/index.html was not found."
+            exit 1
+          fi
+          ls -lh dist/credit_portal/browser
+
+      - name: Upload frontend build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lms-frontend-dist
+          path: lms-frontend/dist/credit_portal/browser
+          if-no-files-found: error
+          retention-days: 7
+
+  backend-ci:
+    name: Backend CI (Node.js / Fastify)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: lms-backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: lms-backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Type-check backend TypeScript
+        run: npx tsc --noEmit
+
+      - name: Build backend TypeScript
+        run: npm run build
+
+      - name: Verify backend build output
+        run: |
+          if [ ! -f "dist/server.js" ]; then
+            echo "Expected backend build output at lms-backend/dist/server.js was not found."
+            exit 1
+          fi
+          ls -lh dist
+
+      - name: Upload backend build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lms-backend-dist
+          path: lms-backend/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy-aws:
+    name: AWS Deployment (Gated)
+    needs:
+      - frontend-ci
+      - backend-ci
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Download frontend build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: lms-frontend-dist
+          path: artifacts/lms-frontend
+
+      - name: Download backend build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: lms-backend-dist
+          path: artifacts/lms-backend
+
+      - name: Verify CI artifacts before deployment
+        run: |
+          test -f artifacts/lms-frontend/index.html
+          test -f artifacts/lms-backend/server.js
+
+      - name: AWS deployment gate (placeholder — no AWS resources configured yet)
+        run: |
+          echo "CI artifacts verified. Configure AWS OIDC credentials and target deployment steps before enabling AWS_DEPLOY_ENABLED."
+          exit 1
