@@ -15,10 +15,12 @@ export const tokenInterceptor: HttpInterceptorFn = (req, next) => {
     'doc-upload/signed-url',
   ];
   const isAuthLogin = req.url.includes('/auth/login');
+  const isAuthRegister = req.url.includes('/auth/register');
   const isAuthMe = req.url === `${environment.AUTH_BASE_URL}/me`;
   const isSharedResumeRoute = router?.url?.includes('/resume/shared');
   const shouldSkipToken =
     isAuthLogin ||
+    isAuthRegister ||
     skipTokenUrls.some((url) => req.url.includes(url)) ||
     isSharedResumeRoute;
   let modifiedReq = req;

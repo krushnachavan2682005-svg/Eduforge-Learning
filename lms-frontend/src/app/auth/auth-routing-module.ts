@@ -1,18 +1,17 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
-import { AuthGuard } from '../services/auth.guard';
 import { Login } from './login/login';
+import { Register } from './register/register';
 
 const routes: Routes = [
   {
     path: 'login',
     component: Login,
   },
-  // {
-  //   path: 'dashboard',
-  //   component: DashboardComponent,
-  //   canActivate: [AuthGuard]
-  // },
+  {
+    path: 'register',
+    component: Register,
+  },
 ];
 
 @NgModule({

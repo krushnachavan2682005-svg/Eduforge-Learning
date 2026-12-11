@@ -1,21 +1,26 @@
+import "./config/env";
 import { buildApp } from "./app";
+import {
+  getAuthConfig,
+  getCorsOrigins,
+  validateServerStartupConfig,
+} from "./modules/auth/auth.config";
 
 import cors from "@fastify/cors";
 import formBodyPlugin from "@fastify/formbody";
 
-import dotenv from "dotenv";
-import path from "path";
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
-
 const start = async () => {
+  validateServerStartupConfig();
+  const authConfig = getAuthConfig();
+  const corsOrigin = getCorsOrigins();
   const app = await buildApp();
   let port = process.env.PORT ? parseInt(process.env.PORT) : 3000;
   let host = process.env.HOST || "0.0.0.0";
   try {
     await app.register(cors, {
-      origin: "*", // Allow all origins (change this in production)
-      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"], // Allowed methods
-      allowedHeaders: ["Content-Type", "Authorization"], // Allowed headers
+      origin: corsOrigin,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "x-registration-code"],
     });
     app.register(formBodyPlugin);
 
@@ -23,6 +28,10 @@ const start = async () => {
       port: port,
       host: host,
     });
+    app.log.info(
+      { registrationMode: authConfig.registrationMode, corsOrigin },
+      "Auth configuration active",
+    );
     console.log(`🚀 Server running at http://${host}:${port}`);
   } catch (err) {
     app.log.error(err);

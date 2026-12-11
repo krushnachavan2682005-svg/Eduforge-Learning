@@ -8,7 +8,7 @@ import {
   AbstractControl,
   ValidationErrors,
 } from '@angular/forms';
-import { Router, NavigationStart, ActivatedRoute } from '@angular/router';
+import { Router, NavigationStart, ActivatedRoute, RouterLink } from '@angular/router';
 import { Auth } from '../auth';
 import { StorageService } from '../../services/storage-service';
 import { STORAGEENUMS } from '../../shared/enum';
@@ -18,7 +18,7 @@ import { finalize, switchMap, tap } from 'rxjs';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })

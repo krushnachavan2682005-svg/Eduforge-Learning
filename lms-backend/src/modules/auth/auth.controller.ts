@@ -7,7 +7,9 @@ interface RegisterBody {
   last_name: string;
   email: string;
   password: string;
-  organization_name?: string;
+  confirm_password: string;
+  organization_name: string;
+  registration_code?: string;
 }
 
 interface LoginBody {
@@ -22,9 +24,23 @@ export class AuthController {
   async register(req: FastifyRequest, reply: FastifyReply) {
     try {
       const body = req.body as RegisterBody;
+      const headerCode = req.headers["x-registration-code"];
+      const registration_code =
+        typeof body.registration_code === "string"
+          ? body.registration_code
+          : typeof headerCode === "string"
+            ? headerCode
+            : undefined;
+
       const data = await authService.register(
         {
-          ...body,
+          first_name: body.first_name,
+          last_name: body.last_name,
+          email: body.email,
+          password: body.password,
+          confirm_password: body.confirm_password,
+          organization_name: body.organization_name,
+          registration_code,
           user_agent: req.headers["user-agent"] || null,
           ip_address: req.ip || null,
         },
@@ -38,9 +54,17 @@ export class AuthController {
       });
     } catch (error: any) {
       req.log.error(error);
-      return reply.code(error.statusCode || 500).send({
+      const statusCode =
+        typeof error?.statusCode === "number" &&
+        error.statusCode >= 400 &&
+        error.statusCode < 500
+          ? error.statusCode
+          : 500;
+
+      return reply.code(statusCode).send({
         success: false,
-        message: error.message || "Failed to register user",
+        message:
+          statusCode < 500 ? error.message : "Failed to register user",
       });
     }
   }

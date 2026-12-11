@@ -1,11 +1,15 @@
-import { Op } from "sequelize";
+import { Op, Transaction } from "sequelize";
 import { Permission } from "./permission.model";
 import { RolePermission } from "./role-permission.model";
 import { Role } from "./role.model";
 import { UserRole } from "./user-role.model";
 
 export class RoleRepository {
-  async findRoleByCode(code: string, organizationId?: string | null) {
+  async findRoleByCode(
+    code: string,
+    organizationId?: string | null,
+    transaction?: Transaction,
+  ) {
     return Role.findOne({
       where: {
         code: code.trim().toLowerCase(),
@@ -15,6 +19,7 @@ export class RoleRepository {
         ],
       },
       order: [["organization_id", "DESC"]],
+      transaction,
     });
   }
 
@@ -51,11 +56,14 @@ export class RoleRepository {
     return mapping;
   }
 
-  async assignRoleToUser(input: {
-    user_id: string;
-    role_id: string;
-    organization_id: string;
-  }) {
+  async assignRoleToUser(
+    input: {
+      user_id: string;
+      role_id: string;
+      organization_id: string;
+    },
+    transaction?: Transaction,
+  ) {
     const [mapping] = await UserRole.findOrCreate({
       where: {
         user_id: input.user_id,
@@ -63,19 +71,29 @@ export class RoleRepository {
         organization_id: input.organization_id,
       },
       defaults: input,
+      transaction,
     });
 
     return mapping;
   }
 
-  async getUserRoles(userId: string, organizationId: string) {
+  async getUserRoles(
+    userId: string,
+    organizationId: string,
+    transaction?: Transaction,
+  ) {
     return UserRole.findAll({
       where: { user_id: userId, organization_id: organizationId },
       include: [{ model: Role, as: "role" }],
+      transaction,
     });
   }
 
-  async getUserPermissions(userId: string, organizationId: string) {
+  async getUserPermissions(
+    userId: string,
+    organizationId: string,
+    transaction?: Transaction,
+  ) {
     const roles = await UserRole.findAll({
       where: { user_id: userId, organization_id: organizationId },
       include: [
@@ -85,6 +103,7 @@ export class RoleRepository {
           include: [{ model: Permission, as: "permissions" }],
         },
       ],
+      transaction,
     });
 
     return roles.flatMap((mapping: any) => mapping.role?.permissions || []);

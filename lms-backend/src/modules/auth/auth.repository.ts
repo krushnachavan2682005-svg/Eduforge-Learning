@@ -14,6 +14,10 @@ export interface CreateLocalAccountInput {
   organization_name: string;
 }
 
+export interface CreateLocalAccountOptions {
+  transaction?: Transaction;
+}
+
 export interface SessionInput {
   user_id: string;
   refresh_token: string;
@@ -22,22 +26,46 @@ export interface SessionInput {
   ip_address?: string | null;
 }
 
+const FIRST_USER_ADVISORY_LOCK_KEY = 8421001;
+
 export class AuthRepository {
-  async createLocalAccount(input: CreateLocalAccountInput) {
-    return sequelize.transaction(async (transaction) => {
+  async runInTransaction<T>(fn: (transaction: Transaction) => Promise<T>): Promise<T> {
+    return sequelize.transaction(fn);
+  }
+
+  async acquireFirstUserLock(transaction: Transaction): Promise<void> {
+    if (sequelize.getDialect() === "postgres") {
+      await sequelize.query("SELECT pg_advisory_xact_lock(:lockKey)", {
+        replacements: { lockKey: FIRST_USER_ADVISORY_LOCK_KEY },
+        transaction,
+      });
+    }
+  }
+
+  async countUsers(transaction?: Transaction): Promise<number> {
+    return User.count({ transaction });
+  }
+
+  async createLocalAccount(
+    input: CreateLocalAccountInput,
+    options?: CreateLocalAccountOptions,
+  ) {
+    const execute = async (transaction: Transaction) => {
+      const organization = await this.createOrganizationWithUniqueSlug(
+        input.organization_name,
+        transaction,
+      );
+
       const user = await User.create(
         {
           first_name: input.first_name,
           last_name: input.last_name,
           email: input.email,
           password_hash: input.password_hash,
+          organization_id: organization.id,
+          is_active: true,
         },
         { transaction },
-      );
-
-      const organization = await this.createOrganizationWithUniqueSlug(
-        input.organization_name,
-        transaction,
       );
 
       const membership = await OrganizationUser.create(
@@ -45,11 +73,41 @@ export class AuthRepository {
           organization_id: organization.id,
           user_id: user.id,
           role: "owner",
+          is_active: true,
         },
         { transaction },
       );
 
       return { user, organization, membership };
+    };
+
+    if (options?.transaction) {
+      return execute(options.transaction);
+    }
+
+    return sequelize.transaction(execute);
+  }
+
+  async findUserByEmail(email: string, transaction?: Transaction) {
+    const normalizedEmail = String(email || "")
+      .trim()
+      .toLowerCase();
+    if (!normalizedEmail) return null;
+
+    return User.findOne({
+      where: { email: normalizedEmail },
+      attributes: [
+        "id",
+        "organization_id",
+        "first_name",
+        "last_name",
+        "email",
+        "password_hash",
+        "is_active",
+        "created_at",
+        "updated_at",
+      ],
+      transaction,
     });
   }
 
@@ -126,8 +184,8 @@ export class AuthRepository {
     return membership;
   }
 
-  async createSession(input: SessionInput) {
-    return Session.create(input);
+  async createSession(input: SessionInput, transaction?: Transaction) {
+    return Session.create(input, { transaction });
   }
 
   private async createOrganizationWithUniqueSlug(

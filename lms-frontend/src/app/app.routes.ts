@@ -22,6 +22,10 @@ export const routes: Routes = [
     redirectTo: '/auth/login',
   },
   {
+    path: 'register',
+    redirectTo: '/auth/register',
+  },
+  {
     path: 'platform',
     loadComponent: () =>
       import('./layouts/role-shell/role-shell').then((m) => m.RoleShell),

@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { Transaction } from "sequelize";
 import { PermissionRepository } from "./permission.repository";
 import { RoleRepository } from "./role.repository";
 
@@ -8,14 +9,18 @@ export class RbacService {
     private readonly permissionRepository = new PermissionRepository(),
   ) {}
 
-  async assignRoleToUser(input: {
-    user_id: string;
-    organization_id: string;
-    role_code: string;
-  }) {
+  async assignRoleToUser(
+    input: {
+      user_id: string;
+      organization_id: string;
+      role_code: string;
+    },
+    transaction?: Transaction,
+  ) {
     const role = await this.roleRepository.findRoleByCode(
       input.role_code,
       input.organization_id,
+      transaction,
     );
 
     if (!role) {
@@ -24,27 +29,47 @@ export class RbacService {
       throw error;
     }
 
-    return this.roleRepository.assignRoleToUser({
-      user_id: input.user_id,
-      organization_id: input.organization_id,
-      role_id: role.id,
-    });
+    return this.roleRepository.assignRoleToUser(
+      {
+        user_id: input.user_id,
+        organization_id: input.organization_id,
+        role_id: role.id,
+      },
+      transaction,
+    );
   }
 
-  async getUserRoles(userId: string, organizationId: string) {
-    const mappings = await this.roleRepository.getUserRoles(userId, organizationId);
+  async getUserRoles(
+    userId: string,
+    organizationId: string,
+    transaction?: Transaction,
+  ) {
+    const mappings = await this.roleRepository.getUserRoles(
+      userId,
+      organizationId,
+      transaction,
+    );
     return mappings.map((mapping: any) => mapping.role).filter(Boolean);
   }
 
-  async getUserRoleIds(userId: string, organizationId: string) {
-    const roles = await this.getUserRoles(userId, organizationId);
+  async getUserRoleIds(
+    userId: string,
+    organizationId: string,
+    transaction?: Transaction,
+  ) {
+    const roles = await this.getUserRoles(userId, organizationId, transaction);
     return roles.map((role: any) => role.id);
   }
 
-  async getUserPermissions(userId: string, organizationId: string) {
+  async getUserPermissions(
+    userId: string,
+    organizationId: string,
+    transaction?: Transaction,
+  ) {
     const permissions = await this.roleRepository.getUserPermissions(
       userId,
       organizationId,
+      transaction,
     );
 
     const unique = new Map<string, any>();
@@ -70,10 +95,14 @@ export class RbacService {
     return roles.some((role: any) => role.code === code.trim().toLowerCase());
   }
 
-  async getPermissionsVersion(userId: string, organizationId: string) {
+  async getPermissionsVersion(
+    userId: string,
+    organizationId: string,
+    transaction?: Transaction,
+  ) {
     const [roles, permissions] = await Promise.all([
-      this.getUserRoles(userId, organizationId),
-      this.getUserPermissions(userId, organizationId),
+      this.getUserRoles(userId, organizationId, transaction),
+      this.getUserPermissions(userId, organizationId, transaction),
     ]);
     const material = JSON.stringify({
       roles: roles.map((role: any) => role.id).sort(),

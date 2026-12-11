@@ -1,3 +1,4 @@
+import "./config/env";
 import Fastify from "fastify";
 import { connectDB, sequelize } from "./config/database";
 import swagger from "@fastify/swagger";
@@ -7,11 +8,13 @@ import publicExamRoutes from "./modules/exam/publicExam.routes";
 import { redis } from "./config/redis_client";
 import jwtPlugin from "./plugins/jwt.plugin";
 import { seedRbac } from "./modules/rbac/rbac.seed";
+import { validateAuthStartupConfig } from "./modules/auth/auth.config";
 import "./modules/roles/role.model";
 import "./modules/sessions/session.model";
 import "./models/model_join_association";
 import { asyncLocalStorage as cls } from "./constants/request-context";
 export const buildApp = async () => {
+  validateAuthStartupConfig();
   const app = Fastify({ logger: true });
   app.addHook("onRequest", (request, reply, done) => {
     cls.run({ queryCount: 0 }, done);

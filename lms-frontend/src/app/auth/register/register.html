@@ -1,0 +1,216 @@
+<div class="register-page">
+  <section class="register-hero" aria-label="EduForge LMS overview">
+    <div class="hero-content">
+      <div class="brand-mark" aria-hidden="true">EF</div>
+      <p class="eyebrow">EduForge LMS</p>
+      <h1>Launch your organization workspace</h1>
+      <p class="hero-copy">
+        Create your administrator account and set up courses, teams, and AI-powered learning in minutes.
+      </p>
+    </div>
+  </section>
+
+  <section class="register-panel" aria-label="Registration form">
+    <form
+      [formGroup]="registerForm"
+      class="register-card"
+      novalidate
+      (ngSubmit)="submit()"
+    >
+      <div class="card-header">
+        <h2>Create your account</h2>
+        <p>Start with your details and organization name</p>
+      </div>
+
+      <div class="name-grid">
+        <div class="field-group">
+          <label for="register-first-name">First name</label>
+          <input
+            id="register-first-name"
+            type="text"
+            formControlName="first_name"
+            class="form-input"
+            placeholder="Asha"
+            autocomplete="given-name"
+          />
+          @if (shouldShowError('first_name')) {
+            <div class="field-error" role="alert">
+              @if (registerForm.get('first_name')?.errors?.['required']) {
+                <span>First name is required.</span>
+              } @else if (registerForm.get('first_name')?.errors?.['maxlength']) {
+                <span>First name cannot exceed 100 characters.</span>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="field-group">
+          <label for="register-last-name">Last name</label>
+          <input
+            id="register-last-name"
+            type="text"
+            formControlName="last_name"
+            class="form-input"
+            placeholder="Patel"
+            autocomplete="family-name"
+          />
+          @if (shouldShowError('last_name')) {
+            <div class="field-error" role="alert">
+              @if (registerForm.get('last_name')?.errors?.['required']) {
+                <span>Last name is required.</span>
+              } @else if (registerForm.get('last_name')?.errors?.['maxlength']) {
+                <span>Last name cannot exceed 100 characters.</span>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="register-organization">Organization / Workspace name</label>
+        <input
+          id="register-organization"
+          type="text"
+          formControlName="organization_name"
+          class="form-input"
+          placeholder="Asha Academy"
+          autocomplete="organization"
+        />
+        @if (shouldShowError('organization_name')) {
+          <div class="field-error" role="alert">
+            @if (registerForm.get('organization_name')?.errors?.['required']) {
+              <span>Organization name is required.</span>
+            } @else if (registerForm.get('organization_name')?.errors?.['maxlength']) {
+              <span>Organization name cannot exceed 150 characters.</span>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="field-group">
+        <label for="register-email">Email address</label>
+        <input
+          id="register-email"
+          type="email"
+          formControlName="email"
+          class="form-input"
+          placeholder="you@example.com"
+          autocomplete="email"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        @if (shouldShowError('email')) {
+          <div class="field-error" role="alert">
+            @if (registerForm.get('email')?.errors?.['required']) {
+              <span>Email address is required.</span>
+            } @else if (registerForm.get('email')?.errors?.['invalidEmail']) {
+              <span>Please enter a valid email address.</span>
+            } @else if (registerForm.get('email')?.errors?.['maxlength']) {
+              <span>Email address cannot exceed 255 characters.</span>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="field-group">
+        <label for="register-password">Password</label>
+        <div class="password-wrap">
+          <input
+            id="register-password"
+            class="form-input password-input"
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            placeholder="At least 8 characters with letter & number"
+            autocomplete="new-password"
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+          >
+            {{ showPassword() ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+        @if (shouldShowError('password')) {
+          <div class="field-error" role="alert">
+            @if (registerForm.get('password')?.errors?.['required']) {
+              <span>Password is required.</span>
+            } @else if (registerForm.get('password')?.errors?.['maxBytes']) {
+              <span>Password must not exceed 72 bytes.</span>
+            } @else {
+              <span>Password must be at least 8 characters and include a letter and a number.</span>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="field-group">
+        <label for="register-confirm-password">Confirm password</label>
+        <div class="password-wrap">
+          <input
+            id="register-confirm-password"
+            class="form-input password-input"
+            [type]="showConfirmPassword() ? 'text' : 'password'"
+            formControlName="confirm_password"
+            placeholder="Re-enter your password"
+            autocomplete="new-password"
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            (click)="toggleConfirmPasswordVisibility()"
+            [attr.aria-label]="showConfirmPassword() ? 'Hide confirm password' : 'Show confirm password'"
+          >
+            {{ showConfirmPassword() ? 'Hide' : 'Show' }}
+          </button>
+        </div>
+        @if (shouldShowError('confirm_password')) {
+          <div class="field-error" role="alert">
+            <span>Please confirm your password.</span>
+          </div>
+        } @else if (shouldShowMismatchError()) {
+          <div class="field-error" role="alert">
+            <span>Passwords do not match.</span>
+          </div>
+        }
+      </div>
+
+      @if (inviteCodeRequired()) {
+        <div class="field-group">
+          <label for="register-invite-code">Invite code</label>
+          <input
+            id="register-invite-code"
+            type="text"
+            formControlName="registration_code"
+            class="form-input"
+            placeholder="Enter organization invite code"
+            autocomplete="off"
+          />
+        </div>
+      }
+
+      @if (registerError()) {
+        <div class="register-error" role="alert">{{ registerError() }}</div>
+      }
+
+      <button
+        type="submit"
+        class="register-button"
+        [disabled]="isLoading() || registerForm.invalid"
+      >
+        @if (isLoading()) {
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Creating account...</span>
+        } @else {
+          <span>Create account</span>
+        }
+      </button>
+
+      <p class="auth-switch">
+        Already have an account?
+        <a routerLink="/auth/login" class="auth-switch-link">Sign in</a>
+      </p>
+    </form>
+  </section>
+</div>

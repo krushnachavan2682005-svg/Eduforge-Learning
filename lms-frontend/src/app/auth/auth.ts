@@ -1,10 +1,63 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, map, of, switchMap, tap, throwError } from 'rxjs';
 import { environment } from '../../environment/env';
 import { STORAGEENUMS } from '../shared/enum';
 import { StorageService } from '../services/storage-service';
 import { PermissionStore } from '../services/permission.service';
+
+export interface AuthUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AuthOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+}
+
+export interface AuthMembership {
+  role: string;
+  role_ids?: string[];
+}
+
+export interface AuthSessionData {
+  access_token?: string;
+  refresh_token?: string;
+  token_type?: string;
+  user?: AuthUser;
+  organization?: AuthOrganization;
+  membership?: AuthMembership;
+  permissions_version?: string;
+}
+
+export interface RegisterPayload {
+  first_name: string;
+  last_name: string;
+  email: string;
+  password: string;
+  confirm_password: string;
+  organization_name: string;
+  registration_code?: string;
+}
+
+export interface RegisterResponse {
+  success: boolean;
+  message: string;
+  data: AuthSessionData;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -13,11 +66,16 @@ export class Auth {
   private http = inject(HttpClient);
   private str = inject(StorageService);
   private permissionStore = inject(PermissionStore);
+  private registerUrl = `${environment.AUTH_BASE_URL}/register`;
   private loginUrl = `${environment.AUTH_BASE_URL}/login`;
   private meUrl = `${environment.AUTH_BASE_URL}/me`;
   private permissionsUrl = `${environment.AUTH_BASE_URL}/permissions`;
 
-  login(payload: any): Observable<any> {
+  register(payload: RegisterPayload): Observable<RegisterResponse> {
+    return this.http.post<RegisterResponse>(this.registerUrl, payload);
+  }
+
+  login(payload: LoginPayload): Observable<any> {
     return this.http.post(this.loginUrl, payload);
   }
 
@@ -43,15 +101,17 @@ export class Auth {
     );
   }
 
-  persistSession(data: any): void {
-    const user = data?.user;
-    const organization = data?.organization;
-    const role = data?.membership?.role;
+  persistSession(data?: AuthSessionData | null): void {
+    if (!data) return;
 
-    if (data?.access_token) {
+    const user = data.user;
+    const organization = data.organization;
+    const role = data.membership?.role;
+
+    if (data.access_token) {
       this.str.setItem(STORAGEENUMS.AUTH_TOKEN, data.access_token);
     }
-    if (data?.refresh_token) {
+    if (data.refresh_token) {
       this.str.setItem(STORAGEENUMS.REFRESH_TOKEN, data.refresh_token);
     }
     if (user?.id) {
@@ -70,7 +130,7 @@ export class Auth {
     this.str.setItem(STORAGEENUMS.IS_AUTHENTICATED, 'true');
   }
 
-  hydratePermissions(): Observable<string[]> {
+  hydratePermissions(throwOnError = false): Observable<string[]> {
     return this.http.get(this.permissionsUrl).pipe(
       map((response: any) => {
         const codes = response?.data?.permission_codes || [];
@@ -85,6 +145,9 @@ export class Auth {
       catchError((error) => {
         console.warn('[Auth] permissions hydration failed', error);
         this.permissionStore?.setPermissions([]);
+        if (throwOnError) {
+          return throwError(() => error);
+        }
         return of([]);
       }),
     );
@@ -105,5 +168,6 @@ export class Auth {
   logout(): void {
     console.log('[Auth] logout and clear local session');
     this.str?.clear();
+    this.permissionStore?.clear();
   }
 }
