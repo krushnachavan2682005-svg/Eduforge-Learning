@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { environment } from '../../environment/env';
 
 @Injectable({
   providedIn: 'root',
@@ -16,6 +17,27 @@ export class SocketService {
   private forcedOfferAttempted: Set<string> = new Set();
   // optional callback to report inbound/outbound signaling frames
   private signalingCallback?: (direction: 'in' | 'out', msg: any) => void;
+
+  private buildMeetingSocketUrl(roomName: string): string {
+    const encodedRoom = encodeURIComponent(roomName);
+    const configuredBase = environment.LOCAL_API_BASE_URL?.trim();
+
+    if (configuredBase) {
+      const parsed = new URL(
+        configuredBase,
+        typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000',
+      );
+      const wsProtocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProtocol}//${parsed.host}/ws/meetings/${encodedRoom}`;
+    }
+
+    if (typeof window !== 'undefined') {
+      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProtocol}//${window.location.host}/ws/meetings/${encodedRoom}`;
+    }
+
+    return `/ws/meetings/${encodedRoom}`;
+  }
 
   private sendSignaling(payload: any) {
     try {
@@ -47,9 +69,7 @@ export class SocketService {
       throw err;
     }
 
-    this.socket = new WebSocket(
-      `ws://localhost:3000/ws/meetings/${roomName}`,
-    );
+    this.socket = new WebSocket(this.buildMeetingSocketUrl(roomName));
 
     // register callback for signaling frames
     this.signalingCallback = onSignaling;

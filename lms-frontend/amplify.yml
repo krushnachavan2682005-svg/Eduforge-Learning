@@ -3,14 +3,14 @@ frontend:
   phases:
     preBuild:
       commands:
-        - nvm install 20.19.0
-        - nvm use 20.19.0
-        - npm config set legacy-peer-deps true 
+        - nvm install 22
+        - nvm use 22
         - npm ci
     build:
       commands:
-        - if [ "${AWS_BRANCH}" = "development" ]; then export BFLAG=build; fi
-        - if [ "${AWS_BRANCH}" = "demo" ]; then export BFLAG=build-demo; fi
+        - BFLAG=build:prod
+        - if [ "${AWS_BRANCH}" = "development" ]; then BFLAG=build; fi
+        - if [ "${AWS_BRANCH}" = "demo" ]; then BFLAG=build-demo; fi
         - npm run ${BFLAG}
   artifacts:
     baseDirectory: dist/credit_portal/browser

@@ -59,13 +59,22 @@ export default fp<S3PluginOptions>(async (fastify, opts) => {
   const bucketName = opts.bucketName;
   const region = opts.region || "ap-south-1";
 
+  const accessKeyId = process.env.AWS_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY?.trim();
+  const sessionToken = process.env.AWS_SESSION_TOKEN?.trim();
+
   const s3 = new S3Client({
     region,
     forcePathStyle: false,
-    credentials: {
-      accessKeyId: process.env.AWS_ACCESS_KEY_ID as string,
-      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY as string,
-    },
+    ...(accessKeyId && secretAccessKey
+      ? {
+          credentials: {
+            accessKeyId,
+            secretAccessKey,
+            ...(sessionToken ? { sessionToken } : {}),
+          },
+        }
+      : {}),
   });
 
   fastify.decorate("s3Upload", async (file: any, folder: string) => {

@@ -56,6 +56,10 @@ jobs:
             echo "Expected Angular production output at lms-frontend/dist/credit_portal/browser/index.html was not found."
             exit 1
           fi
+          if grep -RqE "http://localhost:3000|ws://localhost:3000" dist/credit_portal/browser; then
+            echo "Production Angular bundle must not reference http://localhost:3000 or ws://localhost:3000."
+            exit 1
+          fi
           ls -lh dist/credit_portal/browser
 
       - name: Upload frontend build artifact
@@ -96,17 +100,23 @@ jobs:
 
       - name: Verify backend build output
         run: |
-          if [ ! -f "dist/server.js" ]; then
-            echo "Expected backend build output at lms-backend/dist/server.js was not found."
+          if [ ! -f "dist/server.js" ] || [ ! -f "dist/config/env.js" ]; then
+            echo "Expected backend build outputs (dist/server.js, dist/config/env.js) were not found."
             exit 1
           fi
           ls -lh dist
+
+      - name: Run backend registration and auth regression tests
+        run: node -r ts-node/register --test tests/auth-register.test.ts tests/auth-regression.test.ts
 
       - name: Upload backend build artifact
         uses: actions/upload-artifact@v4
         with:
           name: lms-backend-dist
-          path: lms-backend/dist
+          path: |
+            lms-backend/dist
+            lms-backend/package.json
+            lms-backend/package-lock.json
           if-no-files-found: error
           retention-days: 7
 
@@ -139,9 +149,39 @@ jobs:
       - name: Verify CI artifacts before deployment
         run: |
           test -f artifacts/lms-frontend/index.html
-          test -f artifacts/lms-backend/server.js
+          test -f artifacts/lms-backend/dist/server.js
+          test -f artifacts/lms-backend/dist/config/env.js
+          test -f artifacts/lms-backend/package.json
+
+      - name: Validate required production auth and runtime configuration
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          CORS_ORIGIN: ${{ vars.CORS_ORIGIN }}
+          REGISTRATION_MODE: ${{ vars.REGISTRATION_MODE }}
+          REGISTRATION_INVITE_CODE: ${{ secrets.REGISTRATION_INVITE_CODE }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+        run: |
+          if [ -z "$JWT_SECRET" ]; then echo "Missing JWT_SECRET"; exit 1; fi
+          if [ -z "$REDIS_URL" ]; then echo "Missing REDIS_URL"; exit 1; fi
+          if [ -z "$CORS_ORIGIN" ] || [ "$CORS_ORIGIN" = "*" ]; then
+            echo "CORS_ORIGIN must be explicitly configured and must not be '*'"; exit 1;
+          fi
+          case "$REGISTRATION_MODE" in
+            first_user_only|disabled) ;;
+            invite_code)
+              if [ -z "$REGISTRATION_INVITE_CODE" ]; then
+                echo "REGISTRATION_INVITE_CODE is required when REGISTRATION_MODE=invite_code"; exit 1;
+              fi
+              ;;
+            open)
+              echo "Refusing production deploy with REGISTRATION_MODE=open unless explicitly permitted"; exit 1;
+              ;;
+            *)
+              echo "Invalid or missing REGISTRATION_MODE ('$REGISTRATION_MODE')"; exit 1;
+              ;;
+          esac
 
       - name: AWS deployment gate (placeholder — no AWS resources configured yet)
         run: |
-          echo "CI artifacts verified. Configure AWS OIDC credentials and target deployment steps before enabling AWS_DEPLOY_ENABLED."
+          echo "CI artifacts and production auth config verified. Configure AWS OIDC credentials and target deployment steps before enabling AWS_DEPLOY_ENABLED."
           exit 1

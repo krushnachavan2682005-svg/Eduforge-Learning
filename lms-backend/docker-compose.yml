@@ -1,58 +1,74 @@
-version: '3.8'
-
 services:
   api:
     build: .
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=production
-      - PORT=3000
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=${PORT:-3000}
       - HOST=0.0.0.0
-      - DB_NAME=baap_lms_dev
-      - DB_USER=postgres
-      - DB_PASS=krushna123
+      - DB_NAME=${DB_NAME:-eduforge_learning}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASS=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in environment}
       - DB_HOST=db
       - DB_PORT=5432
-      - EXT_DB_NAME=platform_development
-      - EXT_DB_USER=postgres
-      - EXT_DB_PASS=krushna123
-      - EXT_DB_HOST=db
-      - EXT_DB_PORT=5432
-      - JWT_SECRET=lms-local-dev-secret-change-this
-      - JWT_EXPIRES_IN=1h
-      - AWS_REGION=ap-south-1
-      - AWS_BUCKET_NAME=
-      - AWS_ACCESS_KEY_ID=
-      - AWS_SECRET_ACCESS_KEY=
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in environment}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-1h}
+      - REGISTRATION_MODE=${REGISTRATION_MODE:-first_user_only}
+      - REGISTRATION_INVITE_CODE=${REGISTRATION_INVITE_CODE:-}
+      - REGISTRATION_RATE_LIMIT_MAX=${REGISTRATION_RATE_LIMIT_MAX:-5}
+      - REGISTRATION_RATE_LIMIT_WINDOW_MS=${REGISTRATION_RATE_LIMIT_WINDOW_MS:-900000}
+      - LOGIN_RATE_LIMIT_MAX=${LOGIN_RATE_LIMIT_MAX:-10}
+      - LOGIN_RATE_LIMIT_WINDOW_MS=${LOGIN_RATE_LIMIT_WINDOW_MS:-900000}
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:4200}
+      - AWS_REGION=${AWS_REGION:-ap-south-1}
+      - AWS_BUCKET_NAME=${AWS_BUCKET_NAME:-}
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/eduforge/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     networks:
       - lms-network
 
   db:
-    image: postgres:15-alpine
-    ports:
-      - "5432:5432"
+    image: pgvector/pgvector:pg15
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=krushna123
-      # Postgres allows creating only one db out-of-the-box via POSTGRES_DB
-      # If you need platform_development created as well, you'll need an init script
-      - POSTGRES_DB=baap_lms_dev
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in environment}
+      - POSTGRES_DB=${DB_NAME:-eduforge_learning}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d baap_lms_dev"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-eduforge_learning}"]
       interval: 5s
       timeout: 5s
       retries: 5
     networks:
       - lms-network
 
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - lms-network
+
 volumes:
   postgres_data:
+  redis_data:
 
 networks:
   lms-network:
